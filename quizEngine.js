@@ -479,8 +479,13 @@ async function publishScheduledChannelQuestion(sock, channelJid, subject, questi
         question: cleanHTML(question.question),
         option: question.option || {},
         answer: normalizeAnswer(question.answer),
-        solution: cleanHTML(question.solution || '')
+        solution: cleanHTML(question.solution || ''),
+        section: question.section || '',
+        imageUrl: question.imageUrl || null
     };
+    // Send StarHub supporting material before the poll. The regular quiz
+    // publisher already does this; scheduled Channel quizzes must do it too.
+    await sendQuestionContext(sock, channelJid, quiz);
     const optionKeys = ['a', 'b', 'c', 'd'];
     const values = optionKeys.map((key, index) => optionLabel(String.fromCharCode(65 + index), quiz.option[key]));
     if (values.some(value => /\. N\/A$/.test(value))) throw new Error(`ALOC question ${questionNumber} for ${subject.name} is missing an option.`);
