@@ -19,13 +19,13 @@ test('weekday subject counts and intervals match the approved timetable', () => 
   const tuesday = scheduleFor(new Date('2026-11-17T09:00:00.000Z'));
   const friday = scheduleFor(new Date('2026-11-20T09:00:00.000Z'));
   assert.equal(monday.hour, 10);
-  assert.equal(monday.subjects.length, 1);
-  assert.equal(monday.subjects[0].count, 30);
+  assert.deepEqual(monday.subjects.map(s => s.slug), ['mathematics', 'english']);
+  assert.deepEqual(monday.subjects.map(s => s.count), [30, 20]);
   assert.equal(tuesday.subjects.length, 2);
   assert.equal(tuesday.questionInterval, 4);
   assert.equal(tuesday.answerInterval, 5);
-  assert.deepEqual(friday.subjects.map(s => s.count), [20, 20, 20, 20]);
-  assert.equal(friday.subjects.some(subject => subject.slug === 'english'), true);
+  assert.deepEqual(friday.subjects.map(s => s.count), [20, 20, 20]);
+  assert.equal(friday.subjects.some(subject => subject.slug === 'english'), false);
 });
 
 test('automatic schedule includes all eleven subjects including Use of English', () => {
