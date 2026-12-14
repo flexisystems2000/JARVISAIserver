@@ -16,7 +16,7 @@ const SUBJECT_ALIASES = {
  civiledu:['civiledu','civic','civic-education'], crk:['crk','christian-religious-knowledge'],
  irk:['irk','islamic-religious-knowledge']
 };
-let cachedBank = null, cacheExpiresAt = 0, loadPromise = null;
+let cachedBank = null, cacheExpiresAt = 0, loadPromise = null, w2wPromise = null, w2wLoaded = false;
 const recentlyServed = new Map();
 function normalizeSubject(value) {
  return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
@@ -59,28 +59,48 @@ async function fetchJson(url) {
  if (!Array.isArray(response.data)) throw new Error('StarHub dataset is not a JSON question array: '+url);
  return response.data;
 }
-async function loadBank(force=false) {
- if (!force && cachedBank && Date.now()<cacheExpiresAt) return cachedBank;
- if (loadPromise) return loadPromise;
- loadPromise=(async()=>{
-  const base=String(process.env.STARHUB_RAW_BASE || STARHUB_RAW_BASE).replace(/\/$/,'');
-  const mainUrl=String(process.env.STARHUB_QUESTION_BANK_URL || (base+'/'+ALOC_DATASET_PATH));
-  const questions=await fetchJson(mainUrl);
-  const chapters=await Promise.allSettled(W2W_FILES.map(file=>fetchJson(base+'/'+file)));
-  const byId=new Map();
-  for (const item of questions) if (item && item.id) byId.set(String(item.id),item);
-  for (const result of chapters) {
-   if (result.status!=='fulfilled') { console.warn('[STARHUB] Wounds to Wings chapter unavailable:',result.reason?.message || 'unknown error'); continue; }
-   for (const item of result.value) if (item && item.id && !byId.has(String(item.id))) byId.set(String(item.id),item);
+async function loadBank(includeW2w=false) {
+ if (!cachedBank || Date.now()>=cacheExpiresAt) {
+  if (!loadPromise) {
+   loadPromise=(async()=>{
+    const base=String(process.env.STARHUB_RAW_BASE || STARHUB_RAW_BASE).replace(/\/$/,'');
+    const mainUrl=String(process.env.STARHUB_QUESTION_BANK_URL || (base+'/'+ALOC_DATASET_PATH));
+    const questions=await fetchJson(mainUrl);
+    const byId=new Map();
+    for (const item of questions) if (item && item.id) byId.set(String(item.id),item);
+    cachedBank=[...byId.values()];
+    cacheExpiresAt=Date.now()+10*60*1000;
+    w2wLoaded=false;
+    console.info('[STARHUB] Main question bank loaded:',cachedBank.length,'records');
+    return cachedBank;
+   })();
   }
-  cachedBank=[...byId.values()]; cacheExpiresAt=Date.now()+10*60*1000;
-  console.info('[STARHUB] Question bank loaded:',cachedBank.length,'unique records');
-  return cachedBank;
- })();
- try { return await loadPromise; } finally { loadPromise=null; }
+  try { await loadPromise; } finally { loadPromise=null; }
+ }
+ if (includeW2w && !w2wLoaded) {
+  if (!w2wPromise) {
+   w2wPromise=(async()=>{
+    const base=String(process.env.STARHUB_RAW_BASE || STARHUB_RAW_BASE).replace(/\/$/,'');
+    const chapters=await Promise.allSettled(W2W_FILES.map(file=>fetchJson(base+'/'+file)));
+    const byId=new Map(cachedBank.map(item=>[String(item.id),item]));
+    for (const result of chapters) {
+     if (result.status!=='fulfilled') {
+      console.warn('[STARHUB] Wounds to Wings chapter unavailable:',result.reason?.message || 'unknown error');
+      continue;
+     }
+     for (const item of result.value) if (item && item.id && !byId.has(String(item.id))) byId.set(String(item.id),item);
+    }
+    cachedBank=[...byId.values()];
+    w2wLoaded=true;
+    console.info('[STARHUB] Wounds to Wings chapter bank loaded; total unique records:',cachedBank.length);
+   })();
+  }
+  try { await w2wPromise; } finally { w2wPromise=null; }
+ }
+ return cachedBank;
 }
 async function getStarHubQuestion(subject) {
- const bank=await loadBank();
+ const bank=await loadBank(normalizeSubject(subject)==='english');
  const candidates=bank.filter(item=>subjectMatches(item,subject) && String(item.examType || item.exam || 'jamb').toLowerCase()==='jamb');
  const valid=candidates.map(item=>toQuizQuestion(item,subject)).filter(Boolean);
  if (!valid.length) return null;
@@ -95,5 +115,5 @@ async function getStarHubQuestion(subject) {
  recentlyServed.set(key,recent);
  return selected;
 }
-function clearCache() { cachedBank=null; cacheExpiresAt=0; loadPromise=null; recentlyServed.clear(); }
+function clearCache() { cachedBank=null; cacheExpiresAt=0; loadPromise=null; w2wPromise=null; w2wLoaded=false; recentlyServed.clear(); }
 module.exports={getStarHubQuestion,toQuizQuestion,normalizeOptions,normalizeSection,subjectMatches,clearCache};
