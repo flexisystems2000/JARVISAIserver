@@ -218,6 +218,7 @@ async function startPollQuiz(sock, groupJid, resolved, firstQuestion = null) {
         mode: 'poll', subject: resolved.name, subjectSlug: resolved.slug,
         question: cleanHTML(question.question), option: question.option || {},
         answer: normalizeAnswer(question.answer), solution: cleanHTML(question.solution),
+        section: question.section || '', imageUrl: question.imageUrl || null,
         startedAt: Date.now(), questionNumber: 1
     };
     await sock.sendMessage(groupJid, { text: `🏁 *${resolved.name.toUpperCase()} POLL QUIZ*\n\nYou have *30 seconds* to vote. One vote per participant. No individual student scores are collected.` });
@@ -270,7 +271,7 @@ async function closePollQuestion(sock, groupJid) {
     try {
         const next = await fetchQuiz(quiz.subjectSlug);
         if (activeQuizzes.get(groupJid) !== quiz) return;
-        const nextQuiz = { ...quiz, question: cleanHTML(next.question), option: next.option || {}, answer: normalizeAnswer(next.answer), solution: cleanHTML(next.solution), questionNumber: quiz.questionNumber + 1 };
+        const nextQuiz = { ...quiz, question: cleanHTML(next.question), option: next.option || {}, answer: normalizeAnswer(next.answer), solution: cleanHTML(next.solution), section: next.section || '', imageUrl: next.imageUrl || null, questionNumber: quiz.questionNumber + 1 };
         delete nextQuiz.pollMessage; delete nextQuiz.pollMessageKey; delete nextQuiz.pollUpdates; delete nextQuiz.pollTimer; delete nextQuiz.pollClosed;
         await sendPollQuestion(sock, groupJid, nextQuiz, `QUESTION ${nextQuiz.questionNumber} — `);
     } catch (error) {
@@ -392,6 +393,8 @@ async function startChannelQuiz(sock, channelJid, resolved, firstQuestion = null
         question: cleanHTML(question.question),
         option: question.option || {},
         answer: normalizeAnswer(question.answer),
+        section: question.section || '',
+        imageUrl: question.imageUrl || null,
         // Kept in memory for internal validation only. Never posted.
         solution: cleanHTML(question.solution),
         startedAt: Date.now(),
@@ -424,6 +427,8 @@ async function advanceChannelQuiz(sock, channelJid) {
             option: next.option || {},
             answer: normalizeAnswer(next.answer),
             solution: cleanHTML(next.solution),
+            section: next.section || '',
+            imageUrl: next.imageUrl || null,
             questionNumber: current.questionNumber + 1
         };
         delete nextQuiz.channelMessageKey;
