@@ -15,11 +15,11 @@ const SUBJECTS = [
   { name: 'Use of English', slug: 'english', weekdayCount: 20, saturdayCount: 10 }
 ];
 const WEEKDAYS = {
-  1: [SUBJECTS[0]],
+  1: [SUBJECTS[0], SUBJECTS[10]],
   2: [SUBJECTS[1], SUBJECTS[2]],
   3: [SUBJECTS[3], SUBJECTS[4]],
   4: [SUBJECTS[5], SUBJECTS[6]],
-  5: [...SUBJECTS.slice(7, 10), SUBJECTS[10]]
+  5: [...SUBJECTS.slice(7, 10)]
 };
 
 function localParts(date = new Date()) {
