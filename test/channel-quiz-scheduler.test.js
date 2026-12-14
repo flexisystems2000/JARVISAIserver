@@ -9,9 +9,9 @@ test('weekly Channel quiz schedule uses Nigeria time and the agreed Saturday pla
   assert.equal(plan.hour, 9);
   assert.equal(plan.questionInterval, 3);
   assert.equal(plan.answerInterval, 3);
-  assert.equal(plan.subjects.length, 10);
+  assert.equal(plan.subjects.length, 11);
   assert.ok(plan.subjects.every(subject => subject.count === 10));
-  assert.equal(plan.subjects.some(subject => subject.slug === 'english'), false);
+  assert.equal(plan.subjects.some(subject => subject.slug === 'english'), true);
 });
 
 test('weekday subject counts and intervals match the approved timetable', () => {
@@ -24,10 +24,10 @@ test('weekday subject counts and intervals match the approved timetable', () => 
   assert.equal(tuesday.subjects.length, 2);
   assert.equal(tuesday.questionInterval, 4);
   assert.equal(tuesday.answerInterval, 5);
-  assert.deepEqual(friday.subjects.map(s => s.count), [20, 20, 20]);
-  assert.equal(friday.subjects.some(subject => subject.slug === 'english'), false);
+  assert.deepEqual(friday.subjects.map(s => s.count), [20, 20, 20, 20]);
+  assert.equal(friday.subjects.some(subject => subject.slug === 'english'), true);
 });
 
-test('automatic schedule includes the agreed ten subjects only', () => {
-  assert.deepEqual(SUBJECTS.map(s => s.slug), ['mathematics','biology','government','economics','chemistry','physics','crk','accounting','commerce','englishlit']);
+test('automatic schedule includes all eleven subjects including Use of English', () => {
+  assert.deepEqual(SUBJECTS.map(s => s.slug), ['mathematics','biology','government','economics','chemistry','physics','crk','accounting','commerce','englishlit','english']);
 });
