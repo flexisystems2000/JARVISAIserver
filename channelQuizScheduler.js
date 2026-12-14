@@ -11,14 +11,15 @@ const SUBJECTS = [
   { name: 'CRK', slug: 'crk', weekdayCount: 30, saturdayCount: 10 },
   { name: 'Financial Accounting', slug: 'accounting', weekdayCount: 20, saturdayCount: 10 },
   { name: 'Commerce', slug: 'commerce', weekdayCount: 20, saturdayCount: 10 },
-  { name: 'Literature in English', slug: 'englishlit', weekdayCount: 20, saturdayCount: 10 }
+  { name: 'Literature in English', slug: 'englishlit', weekdayCount: 20, saturdayCount: 10 },
+  { name: 'Use of English', slug: 'english', weekdayCount: 20, saturdayCount: 10 }
 ];
 const WEEKDAYS = {
   1: [SUBJECTS[0]],
   2: [SUBJECTS[1], SUBJECTS[2]],
   3: [SUBJECTS[3], SUBJECTS[4]],
   4: [SUBJECTS[5], SUBJECTS[6]],
-  5: SUBJECTS.slice(7)
+  5: [...SUBJECTS.slice(7, 10), SUBJECTS[10]]
 };
 
 function localParts(date = new Date()) {
