@@ -190,7 +190,17 @@ async function sendQuestionContext(sock, chatJid, quiz) {
     const contextKey = passage + '|' + imageUrl;
     if ((!passage && !imageUrl) || quiz.lastContextKey === contextKey) return;
     if (passage) await sock.sendMessage(chatJid, { text: '📖 *COMPREHENSION / SUPPORTING PASSAGE*\n\n' + cleanHTML(passage).slice(0, 12000) });
-    if (imageUrl) await sock.sendMessage(chatJid, { image: { url: imageUrl }, caption: '🖼️ *Question supporting image*' });
+    if (imageUrl) {
+        const optionLines = ['a', 'b', 'c', 'd']
+            .filter(key => quiz.option?.[key] !== undefined && quiz.option?.[key] !== null)
+            .map((key, index) => optionLabel(String.fromCharCode(65 + index), quiz.option[key]));
+        const questionHeading = quiz.questionNumber
+            ? `QUESTION ${quiz.questionNumber} — ${String(quiz.subject || 'QUIZ').toUpperCase()}\n\n`
+            : `${String(quiz.subject || 'QUIZ').toUpperCase()}\n\n`;
+        const caption = (questionHeading + cleanHTML(quiz.question || '') +
+            (optionLines.length ? '\n\n' + optionLines.join('\n') : '')).slice(0, 1024);
+        await sock.sendMessage(chatJid, { image: { url: imageUrl }, caption });
+    }
     quiz.lastContextKey = contextKey;
 }
 async function sendPollQuestion(sock, groupJid, quiz, prefix = '') {
@@ -481,7 +491,8 @@ async function publishScheduledChannelQuestion(sock, channelJid, subject, questi
         answer: normalizeAnswer(question.answer),
         solution: cleanHTML(question.solution || ''),
         section: question.section || '',
-        imageUrl: question.imageUrl || null
+        imageUrl: question.imageUrl || null,
+        questionNumber
     };
     // Send StarHub supporting material before the poll. The regular quiz
     // publisher already does this; scheduled Channel quizzes must do it too.
