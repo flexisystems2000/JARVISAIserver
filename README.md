@@ -1,7 +1,7 @@
 # JARVIS AI WhatsApp Bot — 3.4.0
 **Flexi edTech Digital Academy**
 
-JARVIS is the existing WhatsApp assistant extended with a structured AI tool registry, authorization checks, a persistent, group-admin-aware approval queue, a sandboxed development shell, GitHub repository tools, and an ALOC-based native poll quiz. Existing moderation, payments, reminders, dashboard and rich-response modules are retained.
+JARVIS is the existing WhatsApp assistant extended with a structured AI tool registry, authorization checks, a persistent, group-admin-aware approval queue, a sandboxed development shell, GitHub repository tools, and a StarHub-first native poll quiz with ALOC fallback. Existing moderation, payments, reminders, dashboard and rich-response modules are retained.
 
 ## Requirements and installation
 
@@ -29,11 +29,17 @@ File creation is performed by the authenticated Python service, not by the AI Li
 
 The AI Link no longer provides PDF, OCR or quiz endpoints. JARVIS owns ALOC quiz retrieval, WhatsApp poll voting, the 30-second timer, answer explanation and next-question progression.
 
+## StarHub question bank and WhatsApp poll quiz
+
+JARVIS now reads the public `flexisystems2000/StarHub-WAEC-Mock` repository as its preferred JAMB question source. It loads the main question dataset on demand, caches it in memory for 10 minutes, and loads the separately curated 11-chapter Wounds to Wings bank when English is requested. English comprehension passages are sent to the chat before their related poll; questions with a valid `imageUrl` send the supporting image before the poll. Other subjects use their StarHub questions and supporting images where available. StarHub records are normalized into the existing A-D quiz format. If GitHub data cannot be reached or a subject has no valid matching questions, JARVIS falls back to the existing ALOC API and `ALOC_TOKEN`. No StarHub credentials are required.
+
+The optional `STARHUB_RAW_BASE` and `STARHUB_QUESTION_BANK_URL` environment variables can override the public raw-data locations; normally they should be left unset.
+
 ## ALOC WhatsApp poll quiz
 
 `!quiz <subject>` starts a native WhatsApp poll quiz in the current group. Quiz delivery is poll-only.
 
-- Subjects are resolved using the existing ALOC subject map.
+- Subjects are resolved using the existing subject map. StarHub is preferred; ALOC remains the fallback.
 - Each poll has four A-D options and a 30-second voting window.
 - After voting closes, JARVIS displays aggregate vote counts (not student score tables), the correct option, and an AI-generated explanation where the Gemini service is available.
 - JARVIS fetches and posts the next question automatically.

@@ -1,4 +1,5 @@
 const axios = require("axios");
+const { getStarHubQuestion } = require('./starhubQuestionBank');
 
 const ALOC_URL =
     "https://questions.aloc.com.ng/api/v2/q";
@@ -183,7 +184,17 @@ function optionLabel(letter, value) {
     return `${letter}. ${cleanHTML(value || 'N/A')}`.slice(0, 180);
 }
 
+async function sendQuestionContext(sock, chatJid, quiz) {
+    const passage = String(quiz.section || '').trim();
+    const imageUrl = /^https?:\/\//i.test(String(quiz.imageUrl || '')) ? String(quiz.imageUrl) : '';
+    const contextKey = passage + '|' + imageUrl;
+    if ((!passage && !imageUrl) || quiz.lastContextKey === contextKey) return;
+    if (passage) await sock.sendMessage(chatJid, { text: '📖 *COMPREHENSION / SUPPORTING PASSAGE*\n\n' + cleanHTML(passage).slice(0, 12000) });
+    if (imageUrl) await sock.sendMessage(chatJid, { image: { url: imageUrl }, caption: '🖼️ *Question supporting image*' });
+    quiz.lastContextKey = contextKey;
+}
 async function sendPollQuestion(sock, groupJid, quiz, prefix = '') {
+    await sendQuestionContext(sock, groupJid, quiz);
     const options = ['a', 'b', 'c', 'd'];
     const values = options.map((key, index) => optionLabel(String.fromCharCode(65 + index), quiz.option?.[key]));
     const prompt = `${prefix}${String(quiz.subject).toUpperCase()} — ${cleanHTML(quiz.question)}`.slice(0, 250);
@@ -207,6 +218,7 @@ async function startPollQuiz(sock, groupJid, resolved, firstQuestion = null) {
         mode: 'poll', subject: resolved.name, subjectSlug: resolved.slug,
         question: cleanHTML(question.question), option: question.option || {},
         answer: normalizeAnswer(question.answer), solution: cleanHTML(question.solution),
+        section: question.section || '', imageUrl: question.imageUrl || null,
         startedAt: Date.now(), questionNumber: 1
     };
     await sock.sendMessage(groupJid, { text: `🏁 *${resolved.name.toUpperCase()} POLL QUIZ*\n\nYou have *30 seconds* to vote. One vote per participant. No individual student scores are collected.` });
@@ -259,7 +271,7 @@ async function closePollQuestion(sock, groupJid) {
     try {
         const next = await fetchQuiz(quiz.subjectSlug);
         if (activeQuizzes.get(groupJid) !== quiz) return;
-        const nextQuiz = { ...quiz, question: cleanHTML(next.question), option: next.option || {}, answer: normalizeAnswer(next.answer), solution: cleanHTML(next.solution), questionNumber: quiz.questionNumber + 1 };
+        const nextQuiz = { ...quiz, question: cleanHTML(next.question), option: next.option || {}, answer: normalizeAnswer(next.answer), solution: cleanHTML(next.solution), section: next.section || '', imageUrl: next.imageUrl || null, questionNumber: quiz.questionNumber + 1 };
         delete nextQuiz.pollMessage; delete nextQuiz.pollMessageKey; delete nextQuiz.pollUpdates; delete nextQuiz.pollTimer; delete nextQuiz.pollClosed;
         await sendPollQuestion(sock, groupJid, nextQuiz, `QUESTION ${nextQuiz.questionNumber} — `);
     } catch (error) {
@@ -322,6 +334,7 @@ function getChannelCorrectOption(question, values) {
 }
 
 async function sendChannelQuizQuestion(sock, channelJid, quiz, prefix = '') {
+    await sendQuestionContext(sock, channelJid, quiz);
     if (!String(channelJid || '').endsWith('@newsletter')) {
         throw new Error('A valid WhatsApp Channel JID is required.');
     }
@@ -380,6 +393,8 @@ async function startChannelQuiz(sock, channelJid, resolved, firstQuestion = null
         question: cleanHTML(question.question),
         option: question.option || {},
         answer: normalizeAnswer(question.answer),
+        section: question.section || '',
+        imageUrl: question.imageUrl || null,
         // Kept in memory for internal validation only. Never posted.
         solution: cleanHTML(question.solution),
         startedAt: Date.now(),
@@ -412,6 +427,8 @@ async function advanceChannelQuiz(sock, channelJid) {
             option: next.option || {},
             answer: normalizeAnswer(next.answer),
             solution: cleanHTML(next.solution),
+            section: next.section || '',
+            imageUrl: next.imageUrl || null,
             questionNumber: current.questionNumber + 1
         };
         delete nextQuiz.channelMessageKey;
@@ -781,108 +798,28 @@ function getAlocToken() {
 // =====================================================
 
 async function fetchQuiz(subject) {
-
-    const resolved =
-        resolveSubject(
-            subject
-        );
-
-
+    const resolved = resolveSubject(subject);
     if (!resolved) {
-
-        const available =
-            getSubjects()
-                .map(
-                    item =>
-                        `• ${item.name}`
-                )
-                .join("\n");
-
-
-        throw new Error(
-
-            `Unknown quiz subject: ${subject}\n\n` +
-
-            `Available subjects:\n` +
-
-            available
-
-        );
-
+        const available = getSubjects().map(item => '• ' + item.name).join('\n');
+        throw new Error('Unknown quiz subject: ' + subject + '\n\nAvailable subjects:\n' + available);
     }
-
-
-    const token =
-        getAlocToken();
-
-
-    if (!token) {
-
-        throw new Error(
-            "ALOC_TOKEN is not configured on the server."
-        );
-
+    // Prefer StarHub's curated JAMB bank; preserve ALOC as a live fallback.
+    try {
+        const curated = await getStarHubQuestion(resolved.slug);
+        if (curated) {
+            console.log('[STARHUB] Serving curated question: ' + resolved.name);
+            return { ...curated, subject: resolved.name, subjectSlug: resolved.slug };
+        }
+    } catch (error) {
+        console.warn('[STARHUB] Retrieval failed; falling back to ALOC:', error.message);
     }
-
-
-    console.log(
-        `📚 Fetching ALOC question: ${resolved.name} → ${resolved.slug}`
-    );
-
-
-    const response =
-        await axios.get(
-            ALOC_URL,
-            {
-
-                params: {
-
-                    subject:
-                        resolved.slug
-
-                },
-
-                headers: {
-
-                    AccessToken:
-                        token
-
-                },
-
-                timeout:
-                    10000
-
-            }
-        );
-
-
-    const question =
-        response.data?.data;
-
-
-    if (
-        !question?.question
-    ) {
-
-        throw new Error(
-            `ALOC returned an empty question for ${resolved.name}.`
-        );
-
-    }
-
-
-    return {
-
-        ...question,
-
-        subject:
-            resolved.name,
-
-        subjectSlug:
-            resolved.slug
-
-    };
-
+    const token = getAlocToken();
+    if (!token) throw new Error('StarHub has no matching question available and ALOC_TOKEN is not configured.');
+    console.log('[ALOC] Fetching fallback question: ' + resolved.name + ' → ' + resolved.slug);
+    const response = await axios.get(ALOC_URL, { params: { subject: resolved.slug }, headers: { AccessToken: token }, timeout: 10000 });
+    const question = response.data?.data;
+    if (!question?.question) throw new Error('ALOC returned an empty question for ' + resolved.name + '.');
+    return { ...question, subject: resolved.name, subjectSlug: resolved.slug };
 }
 
 
